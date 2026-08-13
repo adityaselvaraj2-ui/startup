@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Lesson 1 — My First Supabase Connection</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 620px; margin: 40px auto; padding: 0 16px; background: #0b1020; color: #e6e9f2; line-height: 1.5; }
+    h1 { font-size: 22px; margin-bottom: 4px; }
+    .hint { color: #8a93b8; font-size: 13px; }
+    code { background: #1c2340; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+    input, button { padding: 10px 12px; border-radius: 8px; border: 1px solid #3a4468; background: #141a33; color: #e6e9f2; font-size: 14px; }
+    button { cursor: pointer; }
+    button:hover { background: #1c2340; }
+    #status { margin: 12px 0; padding: 10px; border-radius: 8px; background: #141a33; font-size: 13px; }
+    ul { padding-left: 20px; }
+    li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <h1>My First Supabase Connection</h1>
+  <p class="hint">Open this file in your browser (double-click it). No server, no build — just a file.</p>
+
+  <div id="status">🔌 Not connected yet. Follow the steps in the script below.</div>
+
+  <button id="load">1. Load messages</button>
+  <ul id="list"></ul>
+
+  <input id="msg" placeholder="Type a message" style="width: 70%; margin-top: 12px;" />
+  <button id="send">2. Save message</button>
+
+  <!-- The Supabase JS SDK, loaded from the internet. This is the "SDK" — a
+       library that does all the talking to Supabase for you. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script>
+    // ================================================================
+    // THE CONNECTION IS JUST TWO STRINGS. That's the whole secret.
+    //
+    // Where to find them: supabase.com → your project →
+    //   Project Settings → API → "Project URL" and "anon / publishable key"
+    // ================================================================
+
+    // STEP 1 — YOUR project URL (looks like https://abcdefghijklm.supabase.co)
+    const SUPABASE_URL = "PASTE_YOUR_PROJECT_URL_HERE";
+
+    // STEP 2 — YOUR anon / publishable key (starts with sb_publishable_...)
+    const SUPABASE_ANON_KEY = "PASTE_YOUR_ANON_KEY_HERE";
+
+    // STEP 3 — createClient() turns those two strings into a "remote control"
+    // object. That's it. THIS LINE IS THE ENTIRE CONNECTION.
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // ================================================================
+    // BEFORE THIS CODE CAN WORK, you must first create the table in
+    // Supabase (Dashboard → SQL Editor → paste & run):
+    //
+    //   create table public.messages (
+    //     id uuid primary key default gen_random_uuid(),
+    //     text text not null,
+    //     created_at timestamptz not null default now()
+    //   );
+    //
+    //   alter table public.messages enable row level security;
+    //   create policy "anyone can read messages"
+    //     on public.messages for select using (true);
+    //   create policy "anyone can insert messages"
+    //     on public.messages for insert with check (true);
+    //
+    // (The "row level security" part is the authorization lesson. For now,
+    //  these policies say: anyone with the anon key can read and insert.)
+    // ================================================================
+
+    document.getElementById("load").addEventListener("click", async () => {
+      // A QUERY. The SDK turns this into an HTTPS request to Supabase.
+      // Read this as: "from the 'messages' table, select all rows".
+      const { data, error } = await supabase.from("messages").select("*");
+
+      const status = document.getElementById("status");
+      if (error) {
+        status.textContent = "❌ " + error.message + " (check the console, right-click → Inspect)";
+        console.error(error);
+        return;
+      }
+
+      status.textContent = "✅ Got " + data.length + " rows from the messages table.";
+      const list = document.getElementById("list");
+      list.innerHTML = "";
+      for (const row of data) {
+        const li = document.createElement("li");
+        li.textContent = row.text + "  —  " + row.created_at;
+        list.appendChild(li);
+      }
+    });
+
+    document.getElementById("send").addEventListener("click", async () => {
+      const text = document.getElementById("msg").value.trim();
+      if (!text) return;
+
+      // An INSERT — same idea, different verb.
+      const { data, error } = await supabase.from("messages").insert({ text });
+
+      const status = document.getElementById("status");
+      if (error) {
+        status.textContent = "❌ " + error.message;
+        console.error(error);
+        return;
+      }
+      status.textContent = "✅ Saved: " + text;
+      document.getElementById("msg").value = "";
+    });
+  </script>
+</body>
+</html>

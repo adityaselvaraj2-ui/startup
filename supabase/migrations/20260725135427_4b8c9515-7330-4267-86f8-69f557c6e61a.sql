@@ -1,0 +1,1 @@
+alter view public.crowd_reports_recent set (security_invoker = true);

@@ -1,0 +1,13 @@
+project_id = "nusfluukjrrcexykthqc"
+[functions.submit-crowd-report]
+verify_jwt = false
+[functions.submit-feedback]
+# Public (anon) submissions via publishable key — the function does its
+# own zod validation + DB-backed rate limiting, and writes only through
+# the service_role client. verify_jwt must stay false or anon publishable
+# keys (which are not JWTs) get rejected with 401.
+verify_jwt = false
+[functions.campus-assistant]
+# Public (anon) AI chat via publishable key. The Lovable AI key stays
+# server-side; the function is zod-validated and rate-limited per IP.
+verify_jwt = false
