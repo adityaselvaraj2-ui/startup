@@ -199,23 +199,48 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const apiKey = Deno.env.get("LOVABLE_API_KEY");
-    if (!apiKey) throw new Error("LOVABLE_API_KEY missing — connect Supabase/Lovable AI in project settings.");
+    // Allow using a custom AI provider key. Prefer OPENAI_API_KEY (for OpenAI),
+    // then fall back to LOVABLE_API_KEY if present. This lets you supply your
+    // own key in Supabase project secrets and keep it server-side.
+    const openaiKey = Deno.env.get("OPENAI_API_KEY");
+    const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+    const apiKey = openaiKey ?? lovableKey ?? Deno.env.get("AI_API_KEY");
+    if (!apiKey) throw new Error("AI API key missing — set OPENAI_API_KEY or LOVABLE_API_KEY (or AI_API_KEY) in Supabase project secrets.");
 
-    const upstream = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
+    let upstreamUrl: string;
+    let upstreamBody: any;
+    if (openaiKey) {
+      // OpenAI-compatible request
+      upstreamUrl = "https://api.openai.com/v1/chat/completions";
+      const model = Deno.env.get("OPENAI_MODEL") ?? "gpt-4o-mini";
+      upstreamBody = {
+        model,
+        stream: true,
+        messages: [
+          { role: "system", content: buildSystemPrompt(campus ?? null) },
+          ...messages,
+        ],
+      };
+    } else {
+      // Default: Lovable AI gateway (existing behaviour)
+      upstreamUrl = "https://ai.gateway.lovable.dev/v1/chat/completions";
+      upstreamBody = {
         model: "google/gemini-2.5-flash",
         stream: true,
         messages: [
           { role: "system", content: buildSystemPrompt(campus ?? null) },
           ...messages,
         ],
-      }),
+      };
+    }
+
+    const upstream = await fetch(upstreamUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(upstreamBody),
     });
 
     if (upstream.status === 429) {
